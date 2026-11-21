@@ -1,0 +1,12 @@
+fastapi>=0.115.0
+uvicorn>=0.30.0
+pymupdf>=1.24.0
+google-genai>=1.0.0
+python-dotenv>=1.0.0
+python-multipart>=0.0.9
+requests>=2.31.0
+pydantic>=2.0.0
+# NOTE: pin SQLAlchemy to 2.0.x. 2.1.x ships a compiled C extension that can be
+# blocked by Windows Application Control policies; 2.0.x falls back to pure Python.
+SQLAlchemy==2.0.36
+numpy>=1.26

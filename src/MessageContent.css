@@ -1,0 +1,107 @@
+/* Rich markdown styling for AI messages */
+.md-body {
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--text);
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+.md-body > *:first-child { margin-top: 0; }
+.md-body > *:last-child { margin-bottom: 0; }
+
+.md-body h1, .md-body h2, .md-body h3, .md-body h4 {
+  font-family: "Manrope", sans-serif;
+  font-weight: 800;
+  line-height: 1.3;
+  margin: 1.2em 0 0.55em;
+  letter-spacing: -0.4px;
+}
+.md-body h1 { font-size: 1.5em; }
+.md-body h2 { font-size: 1.28em; }
+.md-body h3 { font-size: 1.12em; }
+.md-body h4 { font-size: 1em; }
+
+.md-body p { margin: 0.6em 0; }
+
+.md-body ul, .md-body ol { margin: 0.6em 0; padding-left: 1.5em; }
+.md-body li { margin: 0.3em 0; }
+.md-body li > p { margin: 0.2em 0; }
+
+.md-body a { color: var(--blue-bright); text-decoration: underline; text-underline-offset: 2px; }
+.md-body a:hover { color: #93b4ff; }
+
+.md-body strong { font-weight: 700; color: var(--text); }
+
+.md-body blockquote {
+  margin: 0.8em 0;
+  padding: 0.2em 1em;
+  border-left: 3px solid var(--violet);
+  color: var(--muted);
+  background: rgba(139, 92, 246, 0.08);
+  border-radius: 0 8px 8px 0;
+}
+
+/* Inline code */
+.md-body :not(pre) > code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.88em;
+  padding: 0.15em 0.4em;
+  border-radius: 5px;
+  background: rgba(139, 92, 246, 0.14);
+  color: #c4b5fd;
+}
+:root[data-theme="light"] .md-body :not(pre) > code {
+  background: rgba(37, 99, 235, 0.1);
+  color: #4338ca;
+}
+
+/* Fenced code blocks */
+.md-body pre {
+  margin: 0.9em 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #0d1424;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.md-body pre code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  background: none;
+  padding: 0;
+  color: #e2e8f0;
+}
+
+/* Tables */
+.md-table-wrap {
+  overflow-x: auto;
+  margin: 0.9em 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.md-body table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13.5px;
+}
+.md-body th, .md-body td {
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  text-align: left;
+}
+.md-body thead th {
+  background: var(--surface-3);
+  font-weight: 700;
+}
+.md-body tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.05); }
+
+.md-body hr {
+  border: 0;
+  height: 1px;
+  background: var(--line);
+  margin: 1.2em 0;
+}
+
+.md-body img { max-width: 100%; border-radius: 8px; }

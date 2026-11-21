@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Prepwise layout test</title>
+  </head>
+  <body style="margin:0">
+    <div id="root"></div>
+    <script type="module">
+      import React from "react";
+      import { createRoot } from "react-dom/client";
+      import Chat from "/src/Chat.jsx";
+      import "/src/styles.css";
+
+      const result = { ok: false, steps: [] };
+      function log(s, v) { result.steps.push([s, v]); }
+      function finish() {
+        const pre = document.createElement("pre");
+        pre.id = "RESULT";
+        pre.textContent = JSON.stringify(result);
+        document.body.appendChild(pre);
+      }
+      window.addEventListener("error", (e) => { result.error = String(e.message); finish(); });
+      window.addEventListener("unhandledrejection", (e) => { result.rejection = String(e.reason); finish(); });
+
+      try {
+        createRoot(document.getElementById("root")).render(React.createElement(Chat));
+        log("mounted", true);
+      } catch (e) {
+        result.error = String(e); finish();
+      }
+
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      async function run() {
+        try {
+          await sleep(1500); // allow conversation list to load
+          const items = [...document.querySelectorAll(".conv-item")];
+          log("convItems", items.length);
+          const target =
+            items.find((el) => /Layout Test/i.test(el.textContent)) ||
+            items[items.length - 1];
+          if (target) {
+            log("targetTitle", target.textContent.trim());
+            target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          }
+          await sleep(2000); // allow messages to load
+
+          const msgs = document.querySelectorAll(".msg-row");
+          const composerEl = document.querySelector(".composer-wrap");
+          const scrollEl = document.querySelector(".chat-scroll");
+          const userRows = [...document.querySelectorAll(".msg-user")];
+          const aiRows = [...document.querySelectorAll(".msg-ai")];
+
+          result.messageCount = msgs.length;
+          if (composerEl && scrollEl) {
+            const c = composerEl.getBoundingClientRect();
+            const s = scrollEl.getBoundingClientRect();
+            result.composerBottom = Math.round(c.bottom);
+            result.viewportH = window.innerHeight;
+            result.composerAtBottom = Math.abs(c.bottom - window.innerHeight) < 4;
+            result.composerVisibleInViewport = c.top < window.innerHeight && c.bottom > 0;
+            result.scrollAreaScrolls = scrollEl.scrollHeight > scrollEl.clientHeight + 2;
+            // last message must sit above the composer (allow small padding)
+            const all = [...document.querySelectorAll(".msg-row")];
+            const last = all[all.length - 1];
+            if (last) {
+              result.lastMsgBottom = Math.round(last.getBoundingClientRect().bottom);
+              result.msgsAboveComposer = last.getBoundingClientRect().bottom <= c.top + 6;
+            }
+            result.userRightAligned = userRows.length
+              ? userRows.every((el) => el.getBoundingClientRect().right > window.innerWidth * 0.5)
+              : null;
+            result.aiLeftAligned = aiRows.length
+              ? aiRows.every((el) => el.getBoundingClientRect().left < window.innerWidth * 0.5)
+              : null;
+            result.hOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+            result.scrollWidth = document.documentElement.scrollWidth;
+            result.innerWidth = window.innerWidth;
+          }
+          result.ok =
+            result.messageCount >= 20 &&
+            result.composerAtBottom &&
+            result.scrollAreaScrolls &&
+            result.msgsAboveComposer &&
+            result.userRightAligned !== false &&
+            result.aiLeftAligned !== false &&
+            result.hOverflow !== true;
+        } catch (e) {
+          result.error = String(e);
+        } finally {
+          finish();
+        }
+      }
+      setTimeout(run, 1200);
+    </script>
+  </body>
+</html>
