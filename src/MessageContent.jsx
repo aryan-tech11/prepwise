@@ -1,20 +1,23 @@
+
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import rehypeHighlight from "rehype-highlight";
+
+import "katex/dist/katex.min.css";
 import "highlight.js/styles/github-dark.css";
 import "./MessageContent.css";
 
-/**
- * Render an AI message as rich markdown:
- * headings, lists, tables, links, inline code, fenced code with syntax
- * highlighting, and GFM tables.
- */
 export default function MessageContent({ content }) {
   return (
     <div className="md-body">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[[rehypeHighlight, { detect: false, ignoreMissing: true }]]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[
+          rehypeKatex,
+          [rehypeHighlight, { detect: false, ignoreMissing: true }],
+        ]}
         components={{
           a: ({ node, ...props }) => (
             <a {...props} target="_blank" rel="noopener noreferrer" />

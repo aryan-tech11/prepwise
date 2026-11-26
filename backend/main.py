@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -89,6 +90,20 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def remove_api_prefix(request, call_next):
+    """Allow the frontend to call /api/... while routes are defined without it."""
+    path = request.scope["path"]
+    if path.startswith("/api/"):
+        request.scope["path"] = path[4:]
+    elif path == "/api":
+        request.scope["path"] = "/"
+
+    response = await call_next(request)
+    return response
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -275,6 +290,27 @@ def _grade_question(options: List[str], correct: str, user: str) -> bool:
     if ci != -1 and ui != -1:
         return ci == ui
     return correct.strip().lower() == user.strip().lower()
+
+
+def _store_raw_pdf(digest: str, safe_name: str, content: bytes) -> str:
+    """Best-effort save of the original PDF; returns the path or "".
+
+    Serverless platforms such as Vercel have a read-only / ephemeral
+    filesystem, so raw files are NOT stored there. This is safe because the
+    extracted text and embeddings are persisted in the database
+    (document_chunks) and nothing else depends on the stored file.
+    """
+    if os.environ.get("VERCEL") or not getattr(settings, "STORE_RAW_PDFS", True):
+        return ""
+    try:
+        upload_dir = Path(settings.UPLOAD_DIR)
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        path = upload_dir / f"{digest[:12]}_{safe_name}"
+        path.write_bytes(content)
+        return str(path)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Could not store raw PDF (continuing without it): %s", exc)
+        return ""
 
 
 # ------------------------------------------------------------------
@@ -619,18 +655,15 @@ async def upload_document(
             duplicate=True,
         )
 
-    # Persist the raw file (safe storage)
+    # Optionally persist the raw file (skipped on serverless hosts like Vercel;
+    # the extracted text lives in the database either way).
     safe_name = filename.replace("/", "_").replace("\\", "_")
-    stored_path = settings.UPLOAD_DIR / f"{digest[:12]}_{safe_name}"
-    try:
-        stored_path.write_bytes(content)
-    except Exception:  # noqa: BLE001
-        stored_path = None  # type: ignore
+    stored_path = _store_raw_pdf(digest, safe_name, content)
 
     doc = Document(
         subject=subject.strip() or "General",
         filename=filename,
-        stored_path=str(stored_path) if stored_path else "",
+        stored_path=stored_path,
         pages=len(pages),
         char_count=sum(len(t) for _, t in pages),
         content_hash=digest,
@@ -782,7 +815,7 @@ def create_study_plan(payload: StudyPlanCreate, db: Session = Depends(get_db)):
             exam_date=subj.exam_date or "",
             allocated_minutes=subj.allocated_minutes,
             pages_analyzed=subj.pages_analyzed,
-            document_ids=__import__("json").dumps(subj.document_ids),
+            document_ids=json.dumps(subj.document_ids),
             order_index=idx,
         )
         db.add(ps)

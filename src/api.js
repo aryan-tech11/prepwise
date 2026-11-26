@@ -1,27 +1,31 @@
+
 // Central API client for the Prepwise backend.
-const API_BASE =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env &&
-    import.meta.env.VITE_API_BASE) ||
-  "http://127.0.0.1:8000";
+
+// Local development uses FastAPI directly.
+// Production uses the same-domain /api route configured in Vercel.
+const API_BASE = import.meta.env.DEV
+  ? "http://127.0.0.1:8000"
+  : "https://prepwise-grkh.vercel.app";
 
 async function jsonFetch(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
     headers: { "Content-Type": "application/json" },
     ...options,
   });
+
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
     try {
       const data = await res.json();
       detail = data.detail || data.error || detail;
     } catch (_) {
-      /* ignore */
+      // Ignore non-JSON error responses.
     }
     const err = new Error(detail);
     err.status = res.status;
     throw err;
   }
+
   if (res.status === 204) return null;
   return res.json();
 }
@@ -45,31 +49,40 @@ export const api = {
   deleteConversation: (id) =>
     jsonFetch(`/conversations/${id}`, { method: "DELETE" }),
 
-  // Chat (non-streaming)
+  // Chat
   chat: (payload) =>
-    jsonFetch("/chat", { method: "POST", body: JSON.stringify(payload) }),
+    jsonFetch("/chat", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   // Documents
   listDocuments: () => jsonFetch("/documents"),
-  deleteDocument: (id) => jsonFetch(`/documents/${id}`, { method: "DELETE" }),
+  deleteDocument: (id) =>
+    jsonFetch(`/documents/${id}`, { method: "DELETE" }),
+
   uploadDocument: async (file, subject = "General", onProgress) => {
     const form = new FormData();
     form.append("file", file);
     form.append("subject", subject);
-    // Use XHR for upload progress events.
+
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", `${API_BASE}/documents/upload`);
+
       if (xhr.upload && onProgress) {
         xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) onProgress(e.loaded / e.total);
+          if (e.lengthComputable) {
+            onProgress(e.loaded / e.total);
+          }
         };
       }
+
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
             resolve(JSON.parse(xhr.responseText));
-          } catch (e) {
+          } catch (_) {
             reject(new Error("Invalid server response"));
           }
         } else {
@@ -77,20 +90,20 @@ export const api = {
           try {
             msg = JSON.parse(xhr.responseText).detail || msg;
           } catch (_) {
-            /* ignore */
+            // Ignore non-JSON error responses.
           }
           reject(new Error(msg));
         }
       };
-      xhr.onerror = () => reject(new Error("Network error during upload"));
+
+      xhr.onerror = () =>
+        reject(new Error("Network error during upload"));
+
       xhr.send(form);
     });
   },
 
-  /**
-   * Stream a chat response over SSE.
-   * Calls handlers and resolves when the stream ends. Supports AbortSignal.
-   */
+  // Stream a chat response over SSE
   async streamChat(payload, handlers = {}, signal) {
     const res = await fetch(`${API_BASE}/chat/stream`, {
       method: "POST",
@@ -105,7 +118,7 @@ export const api = {
         const data = await res.json();
         detail = data.detail || data.error || detail;
       } catch (_) {
-        /* ignore */
+        // Ignore non-JSON error responses.
       }
       const err = new Error(detail);
       err.status = res.status;
@@ -119,28 +132,39 @@ export const api = {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
+
       buffer += decoder.decode(value, { stream: true });
 
       let idx;
       while ((idx = buffer.indexOf("\n\n")) !== -1) {
         const rawEvent = buffer.slice(0, idx);
         buffer = buffer.slice(idx + 2);
+
         const line = rawEvent
           .split("\n")
           .find((l) => l.startsWith("data:"));
+
         if (!line) continue;
+
         const jsonStr = line.slice(5).trim();
         if (!jsonStr) continue;
+
         let evt;
         try {
           evt = JSON.parse(jsonStr);
         } catch (_) {
           continue;
         }
-        if (evt.type === "meta" && handlers.onMeta) handlers.onMeta(evt);
-        else if (evt.type === "chunk" && handlers.onChunk) handlers.onChunk(evt.text);
-        else if (evt.type === "done" && handlers.onDone) handlers.onDone(evt);
-        else if (evt.type === "error" && handlers.onError) handlers.onError(evt);
+
+        if (evt.type === "meta" && handlers.onMeta) {
+          handlers.onMeta(evt);
+        } else if (evt.type === "chunk" && handlers.onChunk) {
+          handlers.onChunk(evt.text);
+        } else if (evt.type === "done" && handlers.onDone) {
+          handlers.onDone(evt);
+        } else if (evt.type === "error" && handlers.onError) {
+          handlers.onError(evt);
+        }
       }
     }
   },
@@ -180,13 +204,19 @@ export const api = {
 
   // Simplified learning
   simplify: (payload) =>
-    jsonFetch("/simplify", { method: "POST", body: JSON.stringify(payload) }),
+    jsonFetch("/simplify", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   // Smart rescheduling
   reschedule: (planId, missedTaskIds) =>
     jsonFetch("/study-reschedule", {
       method: "POST",
-      body: JSON.stringify({ plan_id: planId, missed_task_ids: missedTaskIds }),
+      body: JSON.stringify({
+        plan_id: planId,
+        missed_task_ids: missedTaskIds,
+      }),
     }),
 };
 
